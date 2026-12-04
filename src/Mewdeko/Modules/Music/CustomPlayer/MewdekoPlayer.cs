@@ -509,7 +509,7 @@ public sealed class MewdekoPlayer : LavalinkPlayer
         if (currentTrack is null || CurrentTrack is null)
             return null;
 
-        var position = Position.Value.Position;
+        var position = Position?.Position ?? TimeSpan.Zero;
         var duration = CurrentTrack.Duration;
         var (progressBar, _) = CreateProgressBar(position, duration);
 

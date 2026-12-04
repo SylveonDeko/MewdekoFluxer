@@ -169,15 +169,14 @@ public static class PermissionExtensions
                     return perm.State;
                 break;
             case PrimaryPermissionType.Role:
-                if (message.Guild?.GetUser(message.Author.Id) is not { } guildUser)
+                var guildUser = (message as SocketMessage)?.Member ?? message.Guild?.GetUser(message.Author.Id);
+                if (guildUser is null)
                     break;
                 if (guildUser.RoleIds.Contains(perm.PrimaryTargetId))
                     return perm.State;
                 break;
             case PrimaryPermissionType.Server:
-                if (message.Guild?.GetUser(message.Author.Id) is not { } guildUser1)
-                    break;
-                if (guildUser1 == null)
+                if (message.Guild is null)
                     break;
                 return perm.State;
         }

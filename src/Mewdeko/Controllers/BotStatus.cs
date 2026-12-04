@@ -31,12 +31,21 @@ public class BotStatus(FluxerClient client, StatsService statsService, CommandSe
     {
         var creds = new BotCredentials();
         var rest = client.Rest;
-        var curUser = await rest.GetCurrentUserAsync();
+        string? banner = null;
+        try
+        {
+            var curUser = await rest.GetCurrentUserAsync();
+            banner = curUser.GetBannerUrl(size: 4096);
+        }
+        catch (Exception)
+        {
+        }
+
         var toReturn = new BotStatusModel
         {
             BotName = client.CurrentUser.GlobalName ?? client.CurrentUser.Username,
             BotAvatar = client.CurrentUser.GetAvatarUrl(size: 2048),
-            BotBanner = curUser.GetBannerUrl(size: 4096),
+            BotBanner = banner,
             BotLatency = client.Latency,
             BotVersion = StatsService.BotVersion,
             CommandsCount = commandService.Commands.Distinct(x => x.Name).Count(),

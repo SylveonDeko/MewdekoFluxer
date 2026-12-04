@@ -137,7 +137,7 @@ public class LinkFixService : INService
             if (permissions.ManageMessages)
                 await message.SuppressEmbedsAsync();
         }
-        catch (FluxerApiException ex)
+        catch (Exception ex) when (ex is FluxerApiException or Newtonsoft.Json.JsonException or System.Net.Http.HttpRequestException)
         {
             logger.LogDebug(ex, "Could not fix links in channel {ChannelId}", channel.Id);
         }

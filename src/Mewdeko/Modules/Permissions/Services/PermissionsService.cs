@@ -165,6 +165,7 @@ public class PermissionService : ILateBlocker, INService, IReadyExecutor
         // Get all permissions, grouped by GuildId
         var permissionsByGuild = await db.Permissions1
             .Where(x => x.GuildId != null)
+            .OrderBy(x => x.Index)
             .ToListAsync();
 
         var groupedPerms = permissionsByGuild
@@ -219,6 +220,7 @@ public class PermissionService : ILateBlocker, INService, IReadyExecutor
         // Get permissions directly by GuildId
         var permissions = await db.Permissions1
             .Where(p => p.GuildId == guildId)
+            .OrderBy(p => p.Index)
             .ToListAsync();
 
         // Get guild config for other settings
@@ -289,6 +291,7 @@ public class PermissionService : ILateBlocker, INService, IReadyExecutor
         // Update cache
         permissions = await db.Permissions1
             .Where(p => p.GuildId == guildId)
+            .OrderBy(p => p.Index)
             .ToListAsync();
 
         var guildConfig = await db.GuildConfigs
@@ -316,6 +319,7 @@ public class PermissionService : ILateBlocker, INService, IReadyExecutor
     /// <param name="config">The guild configuration containing permission settings.</param>
     public void UpdateCache(ulong guildId, List<Permission1> permissions, GuildConfig? config)
     {
+        permissions = permissions.OrderBy(p => p.Index).ToList();
         Cache.AddOrUpdate(guildId, new PermissionCache
         {
             Permissions = permissions, // Directly use the list
@@ -403,9 +407,17 @@ public class PermissionService : ILateBlocker, INService, IReadyExecutor
             var p = permissions[index];
             permissions.RemoveAt(index);
 
-            await db.Permissions
+            await db.Permissions1
                 .Where(perm => perm.Id == p.Id)
                 .DeleteAsync();
+
+            for (var i = 0; i < permissions.Count; i++)
+            {
+                if (permissions[i].Index == i)
+                    continue;
+                permissions[i].Index = i;
+                await db.UpdateAsync(permissions[i]);
+            }
 
             // Get guild config for other settings
             var guildConfig = await db.GuildConfigs

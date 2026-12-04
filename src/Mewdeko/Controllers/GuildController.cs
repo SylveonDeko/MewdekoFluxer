@@ -140,6 +140,17 @@ public class GuildController : ControllerBase
                 success = true, message = "Guild profile updated successfully"
             });
         }
+        catch (ArgumentException ex)
+        {
+            return BadRequest(ex.Message);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is >= System.Net.HttpStatusCode.BadRequest
+                                                  and < System.Net.HttpStatusCode.InternalServerError)
+        {
+            logger.LogWarning("Fluxer rejected the bot profile update for {GuildId}: {Message}", guildId,
+                ex.Message);
+            return BadRequest(ex.Message);
+        }
         catch (HttpRequestException ex)
         {
             logger.LogError(ex, "HTTP error setting bot guild profile for {GuildId}", guildId);

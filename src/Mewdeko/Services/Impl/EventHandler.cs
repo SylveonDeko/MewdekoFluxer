@@ -314,6 +314,17 @@ public sealed class EventHandler : IDisposable
 
             Interlocked.Increment(ref moduleTotals.EventsProcessed);
         }
+        catch (FluxerApiException ex) when (ex.ErrorCode is FluxerErrorCodes.MissingPermissions
+                                                or FluxerErrorCodes.MissingAccess
+                                                or FluxerErrorCodes.UnknownMessage
+                                                or FluxerErrorCodes.UnknownChannel)
+        {
+            Interlocked.Increment(ref moduleTotals.Errors);
+            Interlocked.Increment(ref eventTotals.TotalErrors);
+            collector.Counter("ev.errors", 1, ("type", eventName), ("module", moduleName));
+            logger.LogWarning("Fluxer refused a request in {ModuleName} while handling {EventName}: {Message}",
+                moduleName, eventName, ex.Message);
+        }
         catch (Exception ex)
         {
             Interlocked.Increment(ref moduleTotals.Errors);
