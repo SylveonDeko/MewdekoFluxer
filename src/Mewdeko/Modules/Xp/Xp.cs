@@ -976,7 +976,7 @@ public partial class Xp(
         }
 
         // Check if the bot can assign this role
-        if (role.Position >= ctx.Member!.GetRoles().Max(r => r.Position))
+        if (role.Position >= ctx.Member!.HighestRolePosition())
         {
             await ReplyErrorAsync(Strings.XpRoleHierarchy(ctx.Guild.Id)).ConfigureAwait(false);
             return;

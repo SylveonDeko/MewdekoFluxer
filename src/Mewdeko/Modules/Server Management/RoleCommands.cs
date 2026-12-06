@@ -198,14 +198,14 @@ public partial class ServerManagement
             foreach (var i in roles)
             {
                 if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                    runnerUser.GetRoles().Max(x => x.Position) <= i.Position)
+                    runnerUser.HighestRolePosition() <= i.Position)
                 {
                     await ctx.Channel.SendErrorAsync(Strings.CannotManageUser(ctx.Guild.Id, i.Mention), Config)
                         .ConfigureAwait(false);
                     return;
                 }
 
-                if (currentUser.GetRoles().Max(x => x.Position) <= i.Position)
+                if (currentUser.HighestRolePosition() <= i.Position)
                 {
                     await ctx.Channel.SendErrorAsync(Strings.CannotManageMention(ctx.Guild.Id, i.Mention), Config)
                         .ConfigureAwait(false);
@@ -289,14 +289,14 @@ public partial class ServerManagement
             foreach (var i in roles)
             {
                 if (ctx.User.Id != ctx.Guild.OwnerId &&
-                    (ctx.Member!).GetRoles().Max(x => x.Position) <= i.Position)
+                    (ctx.Member!).HighestRolePosition() <= i.Position)
                 {
                     await ctx.Channel.SendErrorAsync(Strings.CannotManageUser(ctx.Guild.Id, i.Mention), Config)
                         .ConfigureAwait(false);
                     return;
                 }
 
-                if ((ctx.Member!).GetRoles().Max(x => x.Position) > i.Position) continue;
+                if ((ctx.Member!).HighestRolePosition() > i.Position) continue;
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRoleMention(ctx.Guild.Id, i.Mention), Config)
                     .ConfigureAwait(false);
                 return;
@@ -325,14 +325,14 @@ public partial class ServerManagement
             foreach (var i in roles)
             {
                 if (ctx.User.Id != ctx.Guild.OwnerId &&
-                    (ctx.Member!).GetRoles().Max(x => x.Position) <= i.Position)
+                    (ctx.Member!).HighestRolePosition() <= i.Position)
                 {
                     await ctx.Channel.SendErrorAsync(Strings.CannotManageUser(ctx.Guild.Id, i.Mention), Config)
                         .ConfigureAwait(false);
                     return;
                 }
 
-                if ((ctx.Member!).GetRoles().Max(x => x.Position) > i.Position) continue;
+                if ((ctx.Member!).HighestRolePosition() > i.Position) continue;
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRoleMention(ctx.Guild.Id, i.Mention), Config)
                     .ConfigureAwait(false);
                 return;
@@ -364,13 +364,13 @@ public partial class ServerManagement
         public async Task AddUsersToRole(SocketRole role, params IUser[] users)
         {
             if (ctx.User.Id != ctx.Guild.OwnerId &&
-                (ctx.Member!).GetRoles().Max(x => x.Position) <= role.Position)
+                (ctx.Member!).HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
                 return;
             }
 
-            if ((ctx.Member!).GetRoles().Max(x => x.Position) <= role.Position)
+            if ((ctx.Member!).HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -401,14 +401,14 @@ public partial class ServerManagement
         public async Task RemoveUsersFromRole(SocketRole role, params IUser[] users)
         {
             if (ctx.User.Id != ctx.Guild.OwnerId &&
-                (ctx.Member!).GetRoles().Max(x => x.Position) <= role.Position)
+                (ctx.Member!).HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if ((ctx.Member!).GetRoles().Max(x => x.Position) <= role.Position)
+            if ((ctx.Member!).HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -441,14 +441,14 @@ public partial class ServerManagement
             foreach (var i in roles)
             {
                 if (ctx.User.Id != ctx.Guild.OwnerId &&
-                    (ctx.Member!).GetRoles().Max(x => x.Position) <= i.Position)
+                    (ctx.Member!).HighestRolePosition() <= i.Position)
                 {
                     await ctx.Channel.SendErrorAsync(Strings.CannotManageUser(ctx.Guild.Id, i.Mention), Config)
                         .ConfigureAwait(false);
                     return;
                 }
 
-                if ((ctx.Member!).GetRoles().Max(x => x.Position) > i.Position) continue;
+                if ((ctx.Member!).HighestRolePosition() > i.Position) continue;
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRoleMention(ctx.Guild.Id, i.Mention), Config)
                     .ConfigureAwait(false);
                 return;
@@ -526,14 +526,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -619,14 +619,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -713,14 +713,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1022,14 +1022,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1117,14 +1117,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1217,14 +1217,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1314,14 +1314,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1410,14 +1410,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1506,14 +1506,14 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var currentUser = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRole(ctx.Guild.Id), Config).ConfigureAwait(false);
 
                 return;
             }
 
-            if (currentUser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (currentUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRole(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1602,15 +1602,15 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var client = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role2.Position ||
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role2.Position ||
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRoles(ctx.Guild.Id), Config).ConfigureAwait(false);
                 return;
             }
 
-            if (client.GetRoles().Max(x => x.Position) <= role2.Position ||
-                client.GetRoles().Max(x => x.Position) <= role.Position)
+            if (client.HighestRolePosition() <= role2.Position ||
+                client.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRoles(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1702,15 +1702,15 @@ public partial class ServerManagement
             var runnerUser = ctx.Member!;
             var client = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role2.Position ||
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role2.Position ||
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRoles(ctx.Guild.Id), Config).ConfigureAwait(false);
                 return;
             }
 
-            if (client.GetRoles().Max(x => x.Position) <= role2.Position ||
-                client.GetRoles().Max(x => x.Position) <= role.Position)
+            if (client.HighestRolePosition() <= role2.Position ||
+                client.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRoles(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);
@@ -1795,15 +1795,15 @@ public partial class ServerManagement
             var client = await ctx.Guild.GetUserAsync(ctx.Client.CurrentUser.Id).ConfigureAwait(false);
             var runnerUser = ctx.Member!;
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= role2.Position ||
-                runnerUser.GetRoles().Max(x => x.Position) <= role.Position)
+                runnerUser.HighestRolePosition() <= role2.Position ||
+                runnerUser.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.CannotManageRoles(ctx.Guild.Id), Config).ConfigureAwait(false);
                 return;
             }
 
-            if (client.GetRoles().Max(x => x.Position) <= role2.Position ||
-                client.GetRoles().Max(x => x.Position) <= role.Position)
+            if (client.HighestRolePosition() <= role2.Position ||
+                client.HighestRolePosition() <= role.Position)
             {
                 await ctx.Channel.SendErrorAsync(Strings.BotCannotManageRoles(ctx.Guild.Id), Config)
                     .ConfigureAwait(false);

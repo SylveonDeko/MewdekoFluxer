@@ -260,6 +260,7 @@ public partial class Permissions
                     GuildId = guildId, ChannelId = channelId
                 });
 
+                Service.InvalidateCache(guildId);
                 await ReplyConfirmAsync(Strings.InviteFilterChannelOn(guildId)).ConfigureAwait(false);
             }
             else
@@ -269,6 +270,7 @@ public partial class Permissions
                     .Where(fc => fc.GuildId == guildId && fc.ChannelId == channelId)
                     .DeleteAsync();
 
+                Service.InvalidateCache(guildId);
                 await ReplyConfirmAsync(Strings.InviteFilterChannelOff(guildId)).ConfigureAwait(false);
             }
         }
@@ -339,6 +341,7 @@ public partial class Permissions
                     GuildId = guildId, ChannelId = channelId
                 });
 
+                Service.InvalidateCache(guildId);
                 await ReplyConfirmAsync(Strings.LinkFilterChannelOn(guildId)).ConfigureAwait(false);
             }
             else
@@ -348,6 +351,7 @@ public partial class Permissions
                     .Where(fc => fc.GuildId == guildId && fc.ChannelId == channelId)
                     .DeleteAsync();
 
+                Service.InvalidateCache(guildId);
                 await ReplyConfirmAsync(Strings.LinkFilterChannelOff(guildId)).ConfigureAwait(false);
             }
         }
@@ -467,7 +471,7 @@ public partial class Permissions
             // Check if word exists
             var exists = await db.FilteredWords
                 .AnyAsync(fw => fw.GuildId == guildId &&
-                                fw.Word.Trim().ToLowerInvariant() == word);
+                                fw.Word.Trim().ToLower() == word);
 
             if (!exists)
             {
@@ -477,6 +481,7 @@ public partial class Permissions
                     GuildId = guildId, Word = word
                 });
 
+                Service.InvalidateCache(guildId);
                 await ReplyConfirmAsync(Strings.FilterWordAdd(guildId, Format.Code(word))).ConfigureAwait(false);
             }
             else
@@ -484,9 +489,10 @@ public partial class Permissions
                 // Remove existing filter word
                 await db.FilteredWords
                     .Where(fw => fw.GuildId == guildId &&
-                                 fw.Word.Trim().ToLowerInvariant() == word)
+                                 fw.Word.Trim().ToLower() == word)
                     .DeleteAsync();
 
+                Service.InvalidateCache(guildId);
                 await ReplyConfirmAsync(Strings.FilterWordRemove(guildId, Format.Code(word))).ConfigureAwait(false);
             }
         }

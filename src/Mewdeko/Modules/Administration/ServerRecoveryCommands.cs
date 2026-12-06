@@ -135,7 +135,7 @@ public partial class Administration
             }
 
             var currentBotUser = await ctx.Guild.GetCurrentUserAsync();
-            var highestRole = currentBotUser.GetRoles().Max(role => role.Position);
+            var highestRole = currentBotUser.HighestRolePosition();
             var newRole = await ctx.Guild.CreateRoleAsync(new CreateGuildRoleRequest
             {
                 Name = "Recovered Community Owner Role", Permissions = (ulong)GuildPermission.Administrator

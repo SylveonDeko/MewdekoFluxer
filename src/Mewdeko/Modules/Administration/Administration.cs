@@ -221,7 +221,7 @@ public partial class Administration(
     public async Task SetNick(SocketGuildMember gu, [Remainder] string? newNick = null)
     {
         var sg = (SocketGuild)Context.Guild;
-        if (sg.OwnerId == gu.Id || gu.GetRoles().Max(r => r.Position) >= sg.CurrentUser.GetRoles().Max(r => r.Position))
+        if (sg.OwnerId == gu.Id || gu.HighestRolePosition() >= sg.CurrentUser.HighestRolePosition())
         {
             await ReplyErrorAsync(Strings.InsufPermsI(ctx.Guild.Id)).ConfigureAwait(false);
             return;

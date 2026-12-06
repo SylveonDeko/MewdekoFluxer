@@ -68,7 +68,7 @@ public partial class Administration
                         }
 
                         var role = (SocketRole)roleResult.BestMatch;
-                        if (role.Position > ctx.Member!.GetRoles().Select(r => r.Position).Max()
+                        if (role.Position > ctx.Member!.HighestRolePosition()
                             && ctx.User.Id != ctx.Guild.OwnerId)
                         {
                             return null;
@@ -338,7 +338,7 @@ public partial class Administration
         public async Task SetRole(SocketRole roleToAdd, SocketGuildMember targetUser)
         {
             var runnerUser = ctx.Member!;
-            var runnerMaxRolePosition = runnerUser.GetRoles().Max(x => x.Position);
+            var runnerMaxRolePosition = runnerUser.HighestRolePosition();
             if (ctx.User.Id != ctx.Guild.OwnerId && runnerMaxRolePosition <= roleToAdd.Position)
                 return;
             try
@@ -376,7 +376,7 @@ public partial class Administration
         public async Task SetRole(SocketRole roleToAdd, SocketGuildMember targetUser, StoopidTime time)
         {
             var runnerUser = ctx.Member!;
-            var runnerMaxRolePosition = runnerUser.GetRoles().Max(x => x.Position);
+            var runnerMaxRolePosition = runnerUser.HighestRolePosition();
             if (ctx.User.Id != ctx.Guild.OwnerId && runnerMaxRolePosition <= roleToAdd.Position)
                 return;
             try
@@ -414,7 +414,7 @@ public partial class Administration
         public async Task SetRole(SocketGuildMember targetUser, SocketRole roleToAdd)
         {
             var runnerUser = ctx.Member!;
-            var runnerMaxRolePosition = runnerUser.GetRoles().Max(x => x.Position);
+            var runnerMaxRolePosition = runnerUser.HighestRolePosition();
             if (ctx.User.Id != ctx.Guild.OwnerId && runnerMaxRolePosition <= roleToAdd.Position)
                 return;
             try
@@ -452,7 +452,7 @@ public partial class Administration
         public async Task SetRole(SocketGuildMember targetUser, SocketRole roleToAdd, StoopidTime time)
         {
             var runnerUser = ctx.Member!;
-            var runnerMaxRolePosition = runnerUser.GetRoles().Max(x => x.Position);
+            var runnerMaxRolePosition = runnerUser.HighestRolePosition();
             if (ctx.User.Id != ctx.Guild.OwnerId && runnerMaxRolePosition <= roleToAdd.Position)
                 return;
             try
@@ -490,7 +490,7 @@ public partial class Administration
         {
             var runnerUser = ctx.Member!;
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= roleToRemove.Position)
+                runnerUser.HighestRolePosition() <= roleToRemove.Position)
             {
                 return;
             }
@@ -527,7 +527,7 @@ public partial class Administration
         {
             var runnerUser = ctx.Member!;
             if (ctx.User.Id != runnerUser.Guild.OwnerId &&
-                runnerUser.GetRoles().Max(x => x.Position) <= roleToRemove.Position)
+                runnerUser.HighestRolePosition() <= roleToRemove.Position)
             {
                 return;
             }
@@ -562,7 +562,7 @@ public partial class Administration
         public async Task RenameRole(SocketRole roleToEdit, [Remainder] string newname)
         {
             var guser = ctx.Member!;
-            if (ctx.User.Id != guser.Guild.OwnerId && guser.GetRoles().Max(x => x.Position) <= roleToEdit.Position)
+            if (ctx.User.Id != guser.Guild.OwnerId && guser.HighestRolePosition() <= roleToEdit.Position)
                 return;
             try
             {
@@ -607,7 +607,7 @@ public partial class Administration
                 .ToList();
 
             if (user.Id == ctx.Guild.OwnerId || ctx.User.Id != ctx.Guild.OwnerId &&
-                guser.GetRoles().Max(x => x.Position) <=
+                guser.HighestRolePosition() <=
                 userRoles.Max(x => x.Position))
             {
                 return;
@@ -665,7 +665,7 @@ public partial class Administration
         {
             var guser = ctx.Member!;
             if (ctx.User.Id != guser.Guild.OwnerId
-                && guser.GetRoles().Max(x => x.Position) <= role.Position)
+                && guser.HighestRolePosition() <= role.Position)
             {
                 return;
             }

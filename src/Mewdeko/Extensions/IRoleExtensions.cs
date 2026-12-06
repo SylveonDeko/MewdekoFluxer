@@ -20,7 +20,7 @@ public static class RoleExtensions
             !user.GuildPermissions.Has(GuildPermission.Administrator))
             return false;
 
-        return role.Position < user.GetRoles().Max(x => x.Position) &&
+        return role.Position < user.HighestRolePosition() &&
                role.Id != user.Guild.EveryoneRole.Id;
     }
 }

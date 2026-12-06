@@ -533,7 +533,17 @@ public static partial class Extensions
     /// <returns>Enumerable collection of roles associated with the user.</returns>
     public static IEnumerable<SocketRole> GetRoles(this SocketGuildMember? user)
     {
-        return user?.RoleIds.Select(r => user.Guild.GetRole(r)).Where(r => r != null)!;
+        return user?.RoleIds?.Select(r => user.Guild.GetRole(r)).Where(r => r != null)! ?? [];
+    }
+
+    /// <summary>
+    ///     Gets the position of the highest role the user has.
+    /// </summary>
+    /// <param name="user">User to get the highest role position for.</param>
+    /// <returns>The highest role position, or 0 when the user has no roles.</returns>
+    public static int HighestRolePosition(this SocketGuildMember? user)
+    {
+        return user.GetRoles().Select(r => r.Position).DefaultIfEmpty(0).Max();
     }
 
     /// <summary>

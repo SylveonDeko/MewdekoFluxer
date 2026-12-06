@@ -121,7 +121,8 @@ public class FilterService : IEarlyBehavior, INService
     /// <returns>A task that resolves to true if the message was acted upon due to a filter match; otherwise, false.</returns>
     public async Task<bool> RunBehavior(FluxerClient socketClient, SocketGuild? guild, Message msg)
     {
-        return guild?.GetUser(msg.Author.Id) is { } gu && !gu.RoleIds.Contains(await ass.GetStaffRole(guild.Id)) &&
+        return msg?.Author is { } author && guild?.GetUser(author.Id) is { } gu &&
+               !(gu.RoleIds?.Contains(await ass.GetStaffRole(guild.Id)) ?? false) &&
                !gu.GuildPermissions.Administrator && !(guild.GetChannel(msg.ChannelId) is { } exemptChannel &&
                                                        extras.IsExempt(gu, exemptChannel)) &&
                (await FilterInvites(guild, msg).ConfigureAwait(false)
@@ -364,7 +365,7 @@ public class FilterService : IEarlyBehavior, INService
         if (guild is null || usrMsg?.Author is null)
             return false;
 
-        var channelId = usrMsg.Channel.Id;
+        var channelId = usrMsg.ChannelId;
         var guildId = guild.Id;
 
         if (!await FilterChannel(channelId, guildId))
@@ -587,7 +588,7 @@ public class FilterService : IEarlyBehavior, INService
         }
         catch (FluxerApiException ex)
         {
-            logger.LogWarning(ex, Strings.FilterError(guild.Id, usrMsg.Channel.Id));
+            logger.LogWarning(ex, Strings.FilterError(guild.Id, usrMsg.ChannelId));
             return false;
         }
     }
@@ -615,7 +616,7 @@ public class FilterService : IEarlyBehavior, INService
         var channelFilters = (await GetData(guild.Id).ConfigureAwait(false)).InviteChannels;
 
         var shouldFilter = guildConfig.FilterInvites &&
-                           (channelFilters.Count == 0 || channelFilters.Contains(usrMsg.Channel.Id)) &&
+                           (channelFilters.Count == 0 || channelFilters.Contains(usrMsg.ChannelId)) &&
                            usrMsg.Content.IsDiscordInvite();
 
         if (!shouldFilter)
@@ -642,12 +643,12 @@ public class FilterService : IEarlyBehavior, INService
         }
         catch (FluxerApiException ex)
         {
-            logger.LogWarning(ex, Strings.InviteFilterError(guild.Id, usrMsg.Channel.Id));
+            logger.LogWarning(ex, Strings.InviteFilterError(guild.Id, usrMsg.ChannelId));
             return false;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, Strings.InviteFilterUnexpected(guild.Id, usrMsg.Channel.Id));
+            logger.LogError(ex, Strings.InviteFilterUnexpected(guild.Id, usrMsg.ChannelId));
             return false;
         }
     }
@@ -698,12 +699,12 @@ public class FilterService : IEarlyBehavior, INService
         }
         catch (FluxerApiException ex)
         {
-            logger.LogWarning(ex, Strings.LinkFilterError(guild.Id, usrMsg.Channel.Id));
+            logger.LogWarning(ex, Strings.LinkFilterError(guild.Id, usrMsg.ChannelId));
             return false;
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, Strings.LinkFilterUnexpected(guild.Id, usrMsg.Channel.Id));
+            logger.LogError(ex, Strings.LinkFilterUnexpected(guild.Id, usrMsg.ChannelId));
             return false;
         }
     }

@@ -153,9 +153,9 @@ public abstract class MewdekoModule : ModuleBase
     {
         var curUser = await ctx.Guild.GetCurrentUserAsync().ConfigureAwait(false);
         var ownerId = Context.Guild.OwnerId;
-        var botMaxRole = curUser.GetRoles().Max(r => r.Position);
-        var targetMaxRole = target.GetRoles().Max(r => r.Position);
-        var modMaxRole = ctx.Member!.GetRoles().Max(r => r.Position);
+        var botMaxRole = curUser.HighestRolePosition();
+        var targetMaxRole = target.HighestRolePosition();
+        var modMaxRole = ctx.Member!.HighestRolePosition();
 
         var hierarchyCheck = ctx.User.Id == ownerId
             ? botMaxRole > targetMaxRole

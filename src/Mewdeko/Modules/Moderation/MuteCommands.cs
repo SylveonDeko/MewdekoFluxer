@@ -235,7 +235,7 @@ public partial class Moderation
             }
 
             if (Context.User.Id != Context.Guild.OwnerId &&
-                role.Position >= Context.Member!.GetRoles().Max(x => x.Position))
+                role.Position >= Context.Member!.HighestRolePosition())
             {
                 await ReplyErrorAsync(Strings.InsufPermsU(ctx.Guild.Id)).ConfigureAwait(false);
                 return;

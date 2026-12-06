@@ -80,5 +80,5 @@ public sealed class AllowedMentions
     /// <summary>
     ///     Builds the request Fluxer expects.
     /// </summary>
-    public static implicit operator AllowedMentionsRequest(AllowedMentions mentions) => mentions.ToRequest();
+    public static implicit operator AllowedMentionsRequest?(AllowedMentions? mentions) => mentions?.ToRequest();
 }

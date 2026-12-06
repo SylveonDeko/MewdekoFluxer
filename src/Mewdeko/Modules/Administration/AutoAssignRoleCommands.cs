@@ -31,7 +31,7 @@ public partial class Administration
                 return;
 
             // The user can't auto-assign the role which is higher or equal to their highest role.
-            if (ctx.User.Id != guser.Guild.OwnerId && guser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (ctx.User.Id != guser.Guild.OwnerId && guser.HighestRolePosition() <= role.Position)
             {
                 await ReplyErrorAsync(Strings.Hierarchy(ctx.Guild.Id)).ConfigureAwait(false);
                 return;
@@ -97,7 +97,7 @@ public partial class Administration
                 return;
 
             // The user can't auto-assign the role which is higher or equal to their highest role.
-            if (ctx.User.Id != guser.Guild.OwnerId && guser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (ctx.User.Id != guser.Guild.OwnerId && guser.HighestRolePosition() <= role.Position)
             {
                 await ReplyErrorAsync(Strings.Hierarchy(ctx.Guild.Id)).ConfigureAwait(false);
                 return;

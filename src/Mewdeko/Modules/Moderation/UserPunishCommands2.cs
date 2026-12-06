@@ -88,8 +88,8 @@ public partial class Moderation
         public async Task MWarn(SocketGuildMember user, [Remainder] string? reason = null)
         {
             if (ctx.User.Id != user.Guild.OwnerId
-                && user.GetRoles().Select(r => r.Position).Max() >=
-                (ctx.Member!).GetRoles().Select(r => r.Position).Max())
+                && user.HighestRolePosition() >=
+                (ctx.Member!).HighestRolePosition())
             {
                 await ReplyErrorAsync(Strings.Hierarchy(ctx.Guild.Id)).ConfigureAwait(false);
                 return;

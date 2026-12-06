@@ -80,7 +80,7 @@ public partial class Administration
         public async Task Asar(int group, [Remainder] SocketRole role)
         {
             var guser = ctx.Member!;
-            if (ctx.User.Id != guser.Guild.OwnerId && guser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (ctx.User.Id != guser.Guild.OwnerId && guser.HighestRolePosition() <= role.Position)
                 return;
 
             var succ = await Service.AddNew(ctx.Guild.Id, role, group);
@@ -145,7 +145,7 @@ public partial class Administration
         public async Task Rsar([Remainder] SocketRole role)
         {
             var guser = ctx.Member!;
-            if (ctx.User.Id != guser.Guild.OwnerId && guser.GetRoles().Max(x => x.Position) <= role.Position)
+            if (ctx.User.Id != guser.Guild.OwnerId && guser.HighestRolePosition() <= role.Position)
                 return;
 
             var success = await Service.RemoveSar(role.Guild.Id, role.Id);
