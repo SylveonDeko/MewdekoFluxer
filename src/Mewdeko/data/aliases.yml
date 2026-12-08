@@ -4958,6 +4958,12 @@ logexport:
 logimport:
   - logimport
   - limport
+logroute:
+  - logroute
+  - lroute
+logroutes:
+  - logroutes
+  - lroutes
 logprefix:
   - logprefix
   - lprefix
