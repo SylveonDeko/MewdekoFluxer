@@ -3,6 +3,7 @@ using System.Text.Json;
 using DataModel;
 using LinqToDB;
 using LinqToDB.Async;
+using Mewdeko.Common.ModuleBehaviors;
 using Mewdeko.Common.TriggerPlaceholders;
 using Mewdeko.Controllers.Common.Chat;
 using Mewdeko.Database.L2DB;
@@ -21,7 +22,7 @@ namespace Mewdeko.Modules.Tickets.Services;
 /// <summary>
 ///     Service for managing ticket panels, tickets, and cases.
 /// </summary>
-public class TicketService : INService
+public class TicketService : INService, IReadyExecutor
 {
     private const string ClaimEmoji = "🤝";
     private const string CloseEmoji = "🔒";
@@ -84,6 +85,62 @@ public class TicketService : INService
         eventHandler.MessageDeleted.Unsubscribe("TicketService", HandleMessageDeleted);
         eventHandler.ReactionAdded.Unsubscribe("TicketService", HandleReactionAdded);
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    ///     Hides archived ticket channels that everyone can see.
+    /// </summary>
+    public Task OnReadyAsync()
+    {
+        _ = Task.Run(HideArchivedTicketsAsync);
+        return Task.CompletedTask;
+    }
+
+    private async Task HideArchivedTicketsAsync()
+    {
+        try
+        {
+            await using var ctx = await dbFactory.CreateConnectionAsync();
+            var archived = await ctx.Tickets
+                .Where(t => t.IsArchived)
+                .Select(t => new
+                {
+                    t.GuildId, t.ChannelId
+                })
+                .ToListAsync();
+
+            var hidden = 0;
+            foreach (var ticket in archived)
+            {
+                SocketGuild? guild = client.GetGuild(ticket.GuildId);
+                if (guild is null ||
+                    await guild.GetChannelAsync(ticket.ChannelId) is not Channel { IsTextable: true } channel ||
+                    IsThread(channel))
+                    continue;
+
+                var everyone = channel.GetPermissionOverwrite(guild.EveryoneRole);
+                if (everyone is not { ViewChannel: PermValue.Allow })
+                    continue;
+
+                try
+                {
+                    await channel.AddPermissionOverwriteAsync(guild.EveryoneRole,
+                        everyone.Value.Modify(viewChannel: PermValue.Deny));
+                    hidden++;
+                }
+                catch (Exception ex)
+                {
+                    logger.LogWarning(ex, "Failed to hide archived ticket channel {ChannelId}", channel.Id);
+                }
+            }
+
+            if (hidden > 0)
+                logger.LogInformation("Hid {Count} archived ticket channels from everyone", hidden);
+        }
+        catch (Exception ex)
+        {
+            logger.LogError(ex, "Failed to check archived ticket channels");
+        }
     }
 
     /// <summary>
@@ -1379,7 +1436,7 @@ public class TicketService : INService
                 else
                     await channel.AddPermissionOverwriteAsync(guild.EveryoneRole,
                         OverwritePermissions.InheritAll.Modify(
-                            viewChannel: PermValue.Allow,
+                            viewChannel: PermValue.Deny,
                             sendMessages: PermValue.Deny,
                             addReactions: PermValue.Deny
                         ));
@@ -3254,7 +3311,7 @@ public class TicketService : INService
                 {
                     await channel.AddPermissionOverwriteAsync(guild.EveryoneRole,
                         OverwritePermissions.InheritAll.Modify(
-                            viewChannel: deleteOnClose ? PermValue.Inherit : PermValue.Deny,
+                            viewChannel: PermValue.Deny,
                             sendMessages: PermValue.Deny,
                             sendMessagesInThreads: PermValue.Deny,
                             addReactions: PermValue.Deny
