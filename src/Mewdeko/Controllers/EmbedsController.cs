@@ -602,6 +602,282 @@ public class EmbedsController(
     }
 
     /// <summary>
+    ///     Loads an already posted message so the embed builder can edit it.
+    /// </summary>
+    [HttpGet("message/{guildId}/{channelId}/{messageId}")]
+    public async Task<IActionResult> GetPostedMessage(ulong guildId, ulong channelId, ulong messageId,
+        [FromQuery] ulong userId = 0)
+    {
+        if (!await HasGuildSectionAccessAsync(guildId, DashboardAccessLevel.Manage))
+            return Forbid();
+
+        var guild = client.GetGuild(guildId);
+        if (guild == null)
+            return NotFound("Guild not found");
+
+        var actingUserId = await GetDashboardUserIdAsync() ?? userId;
+        var user = guild.GetUser(actingUserId);
+        if (user == null)
+            return Forbid();
+
+        var channel = guild.GetChannel(channelId)
+                      ?? guild.ThreadChannels.FirstOrDefault(thread => thread.Id == channelId);
+        if (channel == null)
+            return NotFound("Channel not found");
+
+        var userPerms = user.GetPermissions(channel);
+        if (!userPerms.ViewChannel)
+            return StatusCode(403, "You cannot see that channel.");
+
+        var botPerms = guild.CurrentUser.GetPermissions(channel);
+        if (!botPerms.ViewChannel || !botPerms.ReadMessageHistory)
+            return BadRequest("The bot cannot read messages in that channel.");
+
+        Message? message;
+        try
+        {
+            message = await channel.GetMessageAsync(messageId);
+        }
+        catch (FluxerApiException ex)
+        {
+            return BadRequest($"Could not load message: {ex.Reason ?? ex.Message}");
+        }
+
+        if (message == null)
+            return NotFound("Message not found");
+
+        var isBotAuthor = message.Author?.Id == client.CurrentUser?.Id;
+        var isWebhook = message.WebhookId.HasValue;
+        if (!isBotAuthor && !isWebhook)
+            return BadRequest("Only messages sent by this bot or its webhooks can be edited.");
+
+        if (isWebhook)
+        {
+            if (!userPerms.ManageWebhooks)
+                return StatusCode(403, "You cannot manage webhooks in that channel.");
+            if (!botPerms.ManageWebhooks)
+                return BadRequest("The bot cannot manage webhooks in that channel.");
+
+            var hook = await FindOwnedWebhookAsync(channel, message.WebhookId!.Value);
+            if (hook == null)
+                return BadRequest("That webhook message does not belong to a webhook this bot can edit.");
+        }
+
+        return Ok(new PostedEmbedResponse
+        {
+            MessageId = message.Id,
+            ChannelId = channel.Id,
+            ChannelName = channel.Name,
+            JsonCode = SerializePostedMessage(message),
+            SentViaWebhook = isWebhook,
+            WebhookUsername = isWebhook ? message.Author?.Username : null
+        });
+    }
+
+    /// <summary>
+    ///     Edits an already posted bot or webhook message from the embed builder.
+    /// </summary>
+    [HttpPut("edit/{guildId}")]
+    public async Task<IActionResult> EditEmbed(ulong guildId, [FromBody] EditEmbedRequest request)
+    {
+        if (!await HasGuildSectionAccessAsync(guildId, DashboardAccessLevel.Manage))
+            return Forbid();
+
+        if (string.IsNullOrWhiteSpace(request.JsonCode))
+            return BadRequest("Nothing to send");
+
+        var guild = client.GetGuild(guildId);
+        if (guild == null)
+            return NotFound("Guild not found");
+
+        var actingUserId = await GetDashboardUserIdAsync() ?? request.UserId;
+        var user = guild.GetUser(actingUserId);
+        if (user == null)
+            return Forbid();
+
+        var channel = guild.GetChannel(request.ChannelId)
+                      ?? guild.ThreadChannels.FirstOrDefault(thread => thread.Id == request.ChannelId);
+        if (channel == null)
+            return NotFound("Channel not found");
+
+        var bot = guild.CurrentUser;
+        var userPerms = user.GetPermissions(channel);
+        var botPerms = bot.GetPermissions(channel);
+        var isThread = channel.ThreadMetadata != null;
+
+        if (!userPerms.ViewChannel)
+            return StatusCode(403, "You cannot see that channel.");
+        if (!botPerms.ViewChannel || !botPerms.ReadMessageHistory)
+            return BadRequest("The bot cannot read messages in that channel.");
+
+        Message? existing;
+        try
+        {
+            existing = await channel.GetMessageAsync(request.MessageId);
+        }
+        catch (FluxerApiException ex)
+        {
+            return BadRequest($"Could not load message: {ex.Reason ?? ex.Message}");
+        }
+
+        if (existing == null)
+            return NotFound("Message not found");
+
+        var isBotAuthor = existing.Author?.Id == client.CurrentUser?.Id;
+        var isWebhook = existing.WebhookId.HasValue;
+        if (!isBotAuthor && !isWebhook)
+            return BadRequest("Only messages sent by this bot or its webhooks can be edited.");
+
+        var rendered = new ReplacementBuilder()
+            .WithDefault(user, channel, guild, client)
+            .Build()
+            .Replace(request.JsonCode) ?? request.JsonCode;
+        if (!SmartEmbed.TryParse(rendered, guildId, out var embeds, out var plainText))
+        {
+            embeds = null;
+            plainText = rendered;
+        }
+
+        if (string.IsNullOrWhiteSpace(plainText) && (embeds == null || embeds.Length == 0))
+            return BadRequest("Nothing to send");
+
+        var userProblem = DescribeSendRestriction(userPerms, isThread, embeds?.Length > 0, isWebhook, "You");
+        if (userProblem != null)
+            return StatusCode(403, userProblem);
+
+        var botProblem = DescribeSendRestriction(botPerms, isThread, embeds?.Length > 0, isWebhook, "The bot");
+        if (botProblem != null)
+            return BadRequest(botProblem);
+
+        var mentionsSuppressed = !userPerms.MentionEveryone;
+        var allowedMentions = mentionsSuppressed
+            ? new AllowedMentions { AllowedTypes = AllowedMentionTypes.Users }
+            : AllowedMentions.All;
+
+        try
+        {
+            if (isWebhook)
+            {
+                var hook = await FindOwnedWebhookAsync(channel, existing.WebhookId!.Value);
+                if (hook == null)
+                    return BadRequest("That webhook message does not belong to a webhook this bot can edit.");
+
+                var webhookClient = new FluxerWebhookClient(hook.GetUrl());
+                await webhookClient.EditMessageAsync(existing.Id, plainText ?? "",
+                    embeds: embeds?.ToList() ?? [],
+                    allowedMentions: allowedMentions);
+            }
+            else
+            {
+                await existing.ModifyAsync(p =>
+                {
+                    p.Content = plainText ?? "";
+                    p.Embeds = embeds ?? [];
+                    p.AllowedMentions = allowedMentions;
+                });
+            }
+        }
+        catch (FluxerApiException ex)
+        {
+            return BadRequest($"Fluxer rejected the edit: {ex.Reason ?? ex.Message}");
+        }
+
+        var response = new SendEmbedResponse
+        {
+            MessageId = existing.Id,
+            ChannelId = channel.Id,
+            ChannelName = channel.Name,
+            MessageLink = $"{channel.GetJumpUrl()}/{existing.Id}",
+            SentViaWebhook = isWebhook,
+            WebhookUsername = isWebhook ? existing.Author?.Username : null,
+            MentionsSuppressed = mentionsSuppressed
+        };
+
+        auditContext.RecordBefore(null);
+        auditContext.RecordAfter(new
+        {
+            GuildId = guildId,
+            Action = "Edited a message from the embed builder",
+            ChannelId = channel.Id,
+            ChannelName = channel.Name,
+            EditedByUserId = actingUserId,
+            EditedByUser = $"{user.Username} ({actingUserId})",
+            DeliveredVia = isWebhook ? "Webhook" : "Bot",
+            EmbedCount = embeds?.Length ?? 0,
+            HasContent = !string.IsNullOrWhiteSpace(plainText),
+            ContentPreview = Preview(plainText),
+            MentionsSuppressed = mentionsSuppressed,
+            MessageId = existing.Id,
+            response.MessageLink
+        });
+
+        return Ok(response);
+    }
+
+    private static async Task<Webhook?> FindOwnedWebhookAsync(Channel channel, ulong webhookId)
+    {
+        if (channel.ThreadMetadata != null || !channel.IsTextChannel)
+            return null;
+
+        var webhooks = await channel.GetWebhooksAsync();
+        return webhooks.FirstOrDefault(h => h.Id == webhookId && !string.IsNullOrEmpty(h.Token));
+    }
+
+    private static string SerializePostedMessage(Message message)
+    {
+        var embedList = new List<Dictionary<string, object?>>();
+        if (message.Embeds != null)
+        {
+            foreach (var e in message.Embeds)
+            {
+                var obj = new Dictionary<string, object?>();
+                if (!string.IsNullOrEmpty(e.Title)) obj["title"] = e.Title;
+                if (!string.IsNullOrEmpty(e.Description)) obj["description"] = e.Description;
+                if (!string.IsNullOrEmpty(e.Url)) obj["url"] = e.Url;
+                if (e.Color.HasValue) obj["color"] = $"#{e.Color.Value:X6}";
+                if (e.Timestamp.HasValue) obj["timestamp"] = e.Timestamp.Value.ToString("O");
+                if (e.Author != null && (!string.IsNullOrEmpty(e.Author.Name) || !string.IsNullOrEmpty(e.Author.IconUrl)))
+                {
+                    var author = new Dictionary<string, object?>();
+                    if (!string.IsNullOrEmpty(e.Author.Name)) author["name"] = e.Author.Name;
+                    if (!string.IsNullOrEmpty(e.Author.Url)) author["url"] = e.Author.Url;
+                    if (!string.IsNullOrEmpty(e.Author.IconUrl)) author["icon_url"] = e.Author.IconUrl;
+                    obj["author"] = author;
+                }
+                if (e.Footer != null && (!string.IsNullOrEmpty(e.Footer.Text) || !string.IsNullOrEmpty(e.Footer.IconUrl)))
+                {
+                    var footer = new Dictionary<string, object?>();
+                    if (!string.IsNullOrEmpty(e.Footer.Text)) footer["text"] = e.Footer.Text;
+                    if (!string.IsNullOrEmpty(e.Footer.IconUrl)) footer["icon_url"] = e.Footer.IconUrl;
+                    obj["footer"] = footer;
+                }
+                if (e.Thumbnail != null && !string.IsNullOrEmpty(e.Thumbnail.Url))
+                    obj["thumbnail"] = new Dictionary<string, object?> { ["url"] = e.Thumbnail.Url };
+                if (e.Image != null && !string.IsNullOrEmpty(e.Image.Url))
+                    obj["image"] = new Dictionary<string, object?> { ["url"] = e.Image.Url };
+                if (e.Fields is { Length: > 0 })
+                {
+                    obj["fields"] = e.Fields.Select(f => new Dictionary<string, object?>
+                    {
+                        ["name"] = f.Name,
+                        ["value"] = f.Value,
+                        ["inline"] = f.IsInline
+                    }).ToList();
+                }
+                embedList.Add(obj);
+            }
+        }
+
+        var payload = new Dictionary<string, object?>();
+        if (!string.IsNullOrEmpty(message.Content))
+            payload["content"] = message.Content;
+        if (embedList.Count > 0)
+            payload["embeds"] = embedList;
+
+        return System.Text.Json.JsonSerializer.Serialize(payload);
+    }
+
+    /// <summary>
     ///     Sends the message as the bot itself.
     /// </summary>
     private static async Task<ulong> SendAsBotAsync(

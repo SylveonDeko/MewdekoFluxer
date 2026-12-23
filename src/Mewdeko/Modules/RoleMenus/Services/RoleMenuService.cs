@@ -1504,6 +1504,7 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
                 .WithDefault(client.CurrentUser, channel, guild, client)
                 .Build();
             var rendered = replacer.Replace(menu.Message) ?? menu.Message;
+            rendered = ReplaceOptionsPlaceholder(rendered, menu);
             if (SmartEmbed.TryParse(rendered, guild.Id, out var parsedEmbeds, out var plain))
             {
                 text = string.IsNullOrWhiteSpace(plain) ? null : plain;
@@ -1517,8 +1518,6 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
 
             if (text is null && embeds is null)
                 embeds = [BuildOptionsEmbed(guild, menu, true)];
-            else if (embeds is not { Length: >= 10 })
-                embeds = [.. embeds ?? [], BuildOptionsEmbed(guild, menu, false)];
         }
         else
         {
@@ -1527,6 +1526,25 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
         }
 
         return (text, embeds);
+    }
+
+    private static string ReplaceOptionsPlaceholder(string rendered, RoleMenu menu)
+    {
+        if (!rendered.Contains("%rolemenu.options%", StringComparison.OrdinalIgnoreCase))
+            return rendered;
+
+        var lines = FormatOptionsLines(menu);
+        var replacement = rendered.TrimStart().StartsWith('{')
+            ? System.Text.Json.JsonEncodedText.Encode(lines).ToString()
+            : lines;
+        return rendered.Replace("%rolemenu.options%", replacement, StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static string FormatOptionsLines(RoleMenu menu)
+    {
+        return string.Join("\n", menu.Options.Select(o =>
+            (string.IsNullOrEmpty(o.Emoji) ? "" : o.Emoji + " ") + "**" + o.Label + "**" +
+            (o.Description is null ? "" : ": " + o.Description)));
     }
 
     /// <summary>
@@ -1538,8 +1556,7 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
     /// <returns>The embed.</returns>
     private EmbedRequest BuildOptionsEmbed(SocketGuild guild, RoleMenu menu, bool withHeader)
     {
-        var lines = string.Join("\n", menu.Options.Select(o =>
-            o.Emoji + " **" + o.Label + "**" + (o.Description is null ? "" : ": " + o.Description)));
+        var lines = FormatOptionsLines(menu);
         var builder = new EmbedBuilder();
         if (menu.AccentColor is { } accent)
             builder.WithColor(new Color((uint)accent));
