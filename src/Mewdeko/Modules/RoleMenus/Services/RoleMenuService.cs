@@ -613,7 +613,7 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
         if (!Enum.IsDefined(draft.Mode))
             draft.Mode = RoleMenuMode.Multi;
         if (!Enum.IsDefined(draft.ReplyMode))
-            draft.ReplyMode = RoleMenuReplyMode.Note;
+            draft.ReplyMode = RoleMenuReplyMode.Silent;
 
         var name = draft.Name?.Trim();
         if (string.IsNullOrEmpty(name))
@@ -1307,7 +1307,7 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
             Message = message,
             Mode = isExclusive ? RoleMenuMode.Exclusive : RoleMenuMode.Multi,
             MaxRoles = isExclusive ? 1 : 0,
-            ReplyMode = RoleMenuReplyMode.Note,
+            ReplyMode = RoleMenuReplyMode.Silent,
             Enabled = true,
             Options = pairs.Select(x => new RoleMenuOptionDraft
             {
@@ -1939,7 +1939,11 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
         if (outcome.Notes.Count == 0 && !outcome.Failed && (silent || !changed))
             return;
 
-        await SendTextAsync(guild, menu, member, RenderOutcome(guild.Id, outcome));
+        var text = RenderOutcome(guild.Id, outcome, !silent);
+        if (string.IsNullOrWhiteSpace(text))
+            return;
+
+        await SendTextAsync(guild, menu, member, text);
     }
 
     /// <summary>
@@ -1973,14 +1977,18 @@ public class RoleMenuService : INService, IReadyExecutor, IUnloadableService
     /// </summary>
     /// <param name="guildId">The guild ID.</param>
     /// <param name="outcome">The outcome.</param>
+    /// <param name="includeChanges">Whether to include added and removed role lines.</param>
     /// <returns>The note text.</returns>
-    private string RenderOutcome(ulong guildId, RoleMenuOutcome outcome)
+    private string RenderOutcome(ulong guildId, RoleMenuOutcome outcome, bool includeChanges = true)
     {
         var lines = new List<string>();
-        if (outcome.Added.Count > 0)
-            lines.Add(strings.RolemenuAdded(guildId, RoleMentions(outcome.Added)));
-        if (outcome.Removed.Count > 0)
-            lines.Add(strings.RolemenuRemoved(guildId, RoleMentions(outcome.Removed)));
+        if (includeChanges)
+        {
+            if (outcome.Added.Count > 0)
+                lines.Add(strings.RolemenuAdded(guildId, RoleMentions(outcome.Added)));
+            if (outcome.Removed.Count > 0)
+                lines.Add(strings.RolemenuRemoved(guildId, RoleMentions(outcome.Removed)));
+        }
         lines.AddRange(outcome.Notes);
         return string.Join('\n', lines);
     }

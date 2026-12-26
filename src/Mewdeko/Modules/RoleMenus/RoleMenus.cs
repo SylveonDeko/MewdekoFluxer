@@ -74,7 +74,7 @@ public class RoleMenus : MewdekoModuleBase<RoleMenuService>
         {
             ChannelId = channel.Id,
             Mode = RoleMenuMode.Multi,
-            ReplyMode = RoleMenuReplyMode.Note,
+            ReplyMode = RoleMenuReplyMode.Silent,
             Options = roles
                 .DistinctBy(r => r.Id)
                 .Select(r => new RoleMenuOptionDraft
@@ -832,7 +832,7 @@ public class RoleMenus : MewdekoModuleBase<RoleMenuService>
         {
             ChannelId = channel.Id,
             Mode = RoleMenuMode.Multi,
-            ReplyMode = RoleMenuReplyMode.Note,
+            ReplyMode = RoleMenuReplyMode.Silent,
             Options = roles
                 .DistinctBy(r => r.Id)
                 .Select(r => new RoleMenuOptionDraft
