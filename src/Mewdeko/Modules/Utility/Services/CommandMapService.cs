@@ -77,18 +77,9 @@ public class CommandMapService(IDataConnectionFactory dbFactory) : IInputTransfo
     {
         await using var dbContext = await dbFactory.CreateConnectionAsync();
 
-        // Direct query with GuildId filter
-        var commandAliases = await dbContext.CommandAliases
+        return await dbContext.CommandAliases
             .Where(ca => ca.GuildId == guildId)
-            .ToListAsync();
-
-        if (commandAliases.Count == 0)
-            return 0;
-
-        // Remove all aliases
-        await dbContext.DeleteAsync(commandAliases);
-
-        return commandAliases.Count;
+            .DeleteAsync();
     }
 }
 
