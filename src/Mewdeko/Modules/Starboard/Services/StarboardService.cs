@@ -1500,13 +1500,11 @@ public class StarboardService : INService, IReadyExecutor, IUnloadableService
         if (!starboard.AllowNsfw && textChannel.IsNsfw && !starboardChannel.IsNsfw)
             return;
 
-        Message newMessage;
-        if (!message.HasValue)
-            newMessage = await message.GetOrDownloadAsync();
-        else
-            newMessage = message.Value;
+        if (starboardPosts.Exists(x => x.PostId == message.Id))
+            return;
 
-        if (newMessage == null || starboardPosts.Exists(x => x.PostId == newMessage.Id))
+        var newMessage = await textChannel.GetMessageAsync(message.Id) ?? (message.HasValue ? message.Value : null);
+        if (newMessage == null)
             return;
 
         var gUser = await textChannel.Guild.GetUserAsync(client.CurrentUser.Id);

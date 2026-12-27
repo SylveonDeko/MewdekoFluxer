@@ -130,7 +130,7 @@ public class TwitchService : INService, IReadyExecutor
         foreach (var cfg in configs)
             channelToGuild[cfg.TwitchChannel] = cfg.GuildId;
 
-        helixApi = CreateHelixApi();
+        helixApi ??= CreateHelixApi();
 
         logger.LogInformation("Loaded {Count} Twitch channel config(s) for EventSub/Helix", channelToGuild.Count);
     }

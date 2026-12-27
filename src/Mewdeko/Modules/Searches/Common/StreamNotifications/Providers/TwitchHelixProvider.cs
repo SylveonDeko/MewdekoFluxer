@@ -1,9 +1,10 @@
-﻿using System.Net.Http;
+﻿using System.Net;
+using System.Net.Http;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using System.Threading;
 using Mewdeko.Modules.Searches.Common.StreamNotifications.Models;
 using Serilog;
-using TwitchLib.Api;
 using ILogger = Serilog.ILogger;
 
 namespace Mewdeko.Modules.Searches.Common.StreamNotifications.Providers;
@@ -12,84 +13,132 @@ namespace Mewdeko.Modules.Searches.Common.StreamNotifications.Providers;
 public class TwitchHelixProvider : Provider
 {
     private static readonly ILogger Logger = Log.ForContext<TwitchHelixProvider>();
-    private readonly Lazy<TwitchAPI> api;
     private readonly string clientId;
+    private readonly string clientSecret;
     private readonly IHttpClientFactory httpClientFactory;
+    private readonly SemaphoreSlim tokenLock = new(1, 1);
+    private string? cachedToken;
+    private DateTimeOffset tokenExpiresAt;
 
     /// <inheritdoc />
     public TwitchHelixProvider(IHttpClientFactory httpClientFactory, IBotCredentials credsProvider)
     {
         this.httpClientFactory = httpClientFactory;
-
-        var creds = credsProvider;
-        clientId = creds.TwitchClientId;
-        var clientSecret = creds.TwitchClientSecret;
+        clientId = credsProvider.TwitchClientId;
+        clientSecret = credsProvider.TwitchClientSecret;
 
         Logger.Information("Initializing with ClientId: {ClientId}, HasSecret: {HasSecret}",
             string.IsNullOrEmpty(clientId) ? "(empty)" : clientId[..Math.Min(8, clientId.Length)] + "...",
             !string.IsNullOrEmpty(clientSecret));
-
-        api = new Lazy<TwitchAPI>(() => new TwitchAPI
-        {
-            Helix =
-            {
-                Settings =
-                {
-                    ClientId = clientId, Secret = clientSecret
-                }
-            }
-        });
     }
 
     private static Regex Regex { get; } = new(@"twitch.tv/(?<name>[\w\d\-_]+)/?",
         RegexOptions.Compiled | RegexOptions.IgnoreCase);
 
     /// <inheritdoc />
-    public override FType Platform
-    {
-        get
-        {
-            return FType.Twitch;
-        }
-    }
+    public override FType Platform => FType.Twitch;
 
-    private async Task<string?> EnsureTokenValidAsync()
+    private async Task<string?> GetTokenAsync(bool forceRefresh = false)
     {
+        if (!forceRefresh && !string.IsNullOrEmpty(cachedToken) && DateTimeOffset.UtcNow < tokenExpiresAt)
+            return cachedToken;
+
+        await tokenLock.WaitAsync().ConfigureAwait(false);
         try
         {
-            var token = await api.Value.Auth.GetAccessTokenAsync().ConfigureAwait(false);
+            if (!forceRefresh && !string.IsNullOrEmpty(cachedToken) && DateTimeOffset.UtcNow < tokenExpiresAt)
+                return cachedToken;
 
-            if (token is null)
+            if (string.IsNullOrEmpty(clientId) || string.IsNullOrEmpty(clientSecret))
+                return null;
+
+            using var http = httpClientFactory.CreateClient();
+            using var content = new FormUrlEncodedContent(new Dictionary<string, string>
             {
-                //Logger.Error("Failed to get access token - returned null");
+                ["client_id"] = clientId,
+                ["client_secret"] = clientSecret,
+                ["grant_type"] = "client_credentials"
+            });
+
+            using var response = await http.PostAsync("https://id.twitch.tv/oauth2/token", content)
+                .ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode)
+            {
+                Logger.Warning("Failed to fetch Twitch app token: HTTP {StatusCode}", (int)response.StatusCode);
+                cachedToken = null;
+                tokenExpiresAt = DateTimeOffset.MinValue;
+                return null;
             }
 
-            return token;
+            using var doc = JsonDocument.Parse(await response.Content.ReadAsStringAsync().ConfigureAwait(false));
+            if (!doc.RootElement.TryGetProperty("access_token", out var tokenProp) ||
+                string.IsNullOrWhiteSpace(tokenProp.GetString()))
+                return null;
+
+            var expiresIn = doc.RootElement.TryGetProperty("expires_in", out var expProp) &&
+                            expProp.TryGetInt32(out var seconds)
+                ? seconds
+                : 3600;
+
+            cachedToken = tokenProp.GetString();
+            tokenExpiresAt = DateTimeOffset.UtcNow.AddSeconds(Math.Max(60, expiresIn - 300));
+            return cachedToken;
         }
         catch (Exception ex)
         {
-            Logger.Error(ex, "Exception while getting access token: {ErrorMessage}", ex.Message);
+            Logger.Error(ex, "Exception while getting Twitch access token: {ErrorMessage}", ex.Message);
             return null;
         }
+        finally
+        {
+            tokenLock.Release();
+        }
+    }
+
+    private async Task<string?> GetHelixStringAsync(string url)
+    {
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            var token = await GetTokenAsync(attempt > 0).ConfigureAwait(false);
+            if (token is null)
+                return null;
+
+            using var http = httpClientFactory.CreateClient();
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
+            req.Headers.Add("Client-Id", clientId);
+            req.Headers.Add("Authorization", $"Bearer {token}");
+
+            using var res = await http.SendAsync(req).ConfigureAwait(false);
+            if (res.StatusCode == HttpStatusCode.Unauthorized && attempt == 0)
+            {
+                Logger.Warning("Twitch Helix returned 401 for {Url}, refreshing app token and retrying", url);
+                continue;
+            }
+
+            if (!res.IsSuccessStatusCode)
+            {
+                Logger.Warning("Twitch Helix request failed with HTTP {StatusCode} for {Url}",
+                    (int)res.StatusCode, url);
+                return null;
+            }
+
+            return await res.Content.ReadAsStringAsync().ConfigureAwait(false);
+        }
+
+        return null;
     }
 
     /// <inheritdoc />
     public override Task<bool> IsValidUrl(string url)
     {
-        var match = Regex.Match(url);
-        if (!match.Success)
-        {
-            return Task.FromResult(false);
-        }
-
-        return Task.FromResult(true);
+        return Task.FromResult(Regex.IsMatch(url));
     }
 
     /// <inheritdoc />
     public override Task<StreamData?> GetStreamDataByUrlAsync(string url)
     {
         var match = Regex.Match(url);
-        if (!match.Success) return Task.FromResult<StreamData>(null);
+        if (!match.Success) return Task.FromResult<StreamData?>(null);
         var name = match.Groups["name"].Value;
         return GetStreamDataAsync(name);
     }
@@ -98,7 +147,6 @@ public class TwitchHelixProvider : Provider
     public override async Task<StreamData?> GetStreamDataAsync(string login)
     {
         var data = await GetStreamDataAsync([login]).ConfigureAwait(false);
-
         return data.FirstOrDefault();
     }
 
@@ -106,21 +154,7 @@ public class TwitchHelixProvider : Provider
     public override async Task<IReadOnlyCollection<StreamData>> GetStreamDataAsync(List<string> logins)
     {
         if (logins.Count == 0)
-        {
             return [];
-        }
-
-        var token = await EnsureTokenValidAsync().ConfigureAwait(false);
-
-        if (token is null)
-        {
-            return [];
-        }
-
-        using var http = httpClientFactory.CreateClient();
-        http.DefaultRequestHeaders.Clear();
-        http.DefaultRequestHeaders.Add("Client-Id", clientId);
-        http.DefaultRequestHeaders.Add("Authorization", $"Bearer {token}");
 
         var loginsSet = logins.Select(x => x.ToLowerInvariant())
             .Distinct()
@@ -133,41 +167,33 @@ public class TwitchHelixProvider : Provider
             try
             {
                 var url = $"https://api.twitch.tv/helix/users?{chunk.Select(x => $"login={x}").Join('&')}&first=100";
-
-                var str = await http.GetStringAsync(url).ConfigureAwait(false);
+                var str = await GetHelixStringAsync(url).ConfigureAwait(false);
+                if (str is null)
+                    return [];
 
                 var resObj = JsonSerializer.Deserialize<HelixUsersResponse>(str);
-
                 if (resObj?.Data is null || resObj.Data.Count == 0)
-                {
                     continue;
-                }
 
                 foreach (var user in resObj.Data)
                 {
                     var lowerLogin = user.Login.ToLowerInvariant();
                     if (loginsSet.Remove(lowerLogin))
-                    {
                         dataDict[lowerLogin] = UserToStreamData(user);
-                    }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                return new List<StreamData>();
+                Logger.Warning(ex, "Error querying Twitch Helix users");
+                return [];
             }
         }
 
-        // any item left over loginsSet is an invalid username
         if (loginsSet.Count > 0)
         {
             foreach (var login in loginsSet)
-            {
                 FailingStreams.TryAdd(login, DateTime.UtcNow);
-            }
         }
-
-        // only get streams for users which exist
 
         foreach (var chunk in dataDict.Keys.Chunk(100))
         {
@@ -175,36 +201,29 @@ public class TwitchHelixProvider : Provider
             {
                 var url =
                     $"https://api.twitch.tv/helix/streams?{chunk.Select(x => $"user_login={x}").Join('&')}&first=100";
-
-                var str = await http.GetStringAsync(url).ConfigureAwait(false);
+                var str = await GetHelixStringAsync(url).ConfigureAwait(false);
+                if (str is null)
+                    return [];
 
                 var res = JsonSerializer.Deserialize<HelixStreamsResponse>(str);
-
                 if (res?.Data is null || res.Data.Count == 0)
-                {
                     continue;
-                }
 
                 foreach (var helixStreamData in res.Data)
                 {
                     var login = helixStreamData.UserLogin.ToLowerInvariant();
                     if (dataDict.TryGetValue(login, out var old))
-                    {
                         dataDict[login] = FillStreamData(old, helixStreamData);
-                    }
                 }
             }
-            catch
+            catch (Exception ex)
             {
-                return new List<StreamData>();
+                Logger.Warning(ex, "Error querying Twitch Helix streams");
+                return [];
             }
         }
 
-        var result = dataDict.Values.ToList();
-        var liveCount = result.Count(x => x.IsLive);
-        var offlineCount = result.Count - liveCount;
-
-        return result;
+        return dataDict.Values.ToList();
     }
 
     private static StreamData UserToStreamData(HelixUsersResponse.User user)
